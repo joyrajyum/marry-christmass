@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Merry Christmas, My Love</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-top: #1a0b12;
+      --bg-mid: #2b0f1b;
+      --bg-bot: #12090e;
+      --gold: #f5d796;
+      --gold-deep: #d4a359;
+      --rose: #f2a6b3;
+      --cream: #fdf6ec;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+      color: var(--cream);
+      background: radial-gradient(circle at 50% 25%, #3d1624 0%, var(--bg-mid) 45%, var(--bg-bot) 100%);
+    }
+
+    #ambient-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .app {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100%;
+      padding: 18px 16px 20px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-family: 'Great Vibes', cursive;
+      font-size: clamp(2.1rem, 6vw, 3.1rem);
+      font-weight: 400;
+      color: var(--gold);
+      text-shadow: 0 2px 14px rgba(245, 215, 150, 0.35);
+      line-height: 1.1;
+    }
+
+    header p {
+      margin: 6px 0 0;
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: clamp(0.9rem, 2.8vw, 1.05rem);
+      color: rgba(253, 246, 236, 0.8);
+    }
+
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      max-width: 420px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .tree-wrap {
+      position: relative;
+      width: min(78vw, 310px);
+      aspect-ratio: 310 / 380;
+    }
+
+    .tree-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.5));
+    }
+
+    .garland {
+      opacity: 0.25;
+      transition: opacity 1.4s ease;
+    }
+
+    .tree-wrap.lit .garland {
+      opacity: 1;
+    }
+
+    .tree-glow {
+      position: absolute;
+      inset: 5% 10%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245, 215, 150, 0.28) 0%, rgba(242, 166, 179, 0.12) 45%, transparent 72%);
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 1.4s ease, transform 1.6s ease;
+      pointer-events: none;
+      z-index: -1;
+      will-change: transform, opacity;
+    }
+
+    .tree-wrap.lit .tree-glow {
+      opacity: 1;
+      transform: scale(1.18);
+    }
+
+    /* Snap targets */
+    .target {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      margin-left: -17px;
+      margin-top: -17px;
+      border-radius: 50%;
+      border: 2px dashed rgba(245, 215, 150, 0.55);
+      background: rgba(245, 215, 150, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.25s ease, border-color 0.25s ease, opacity 0.4s ease;
+      will-change: transform, opacity;
+    }
+
+    .target.star-target {
+      width: 48px;
+      height: 48px;
+      margin-left: -24px;
+      margin-top: -24px;
+    }
+
+    .target.hover {
+      transform: scale(1.22);
+      border-color: var(--gold);
+      background: rgba(245, 215, 150, 0.22);
+    }
+
+    .target.filled {
+      border-color: transparent;
+      background: transparent;
+    }
+
+    /* Placed bulbs & star */
+    .placed-bulb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff7e6 0%, var(--c) 55%, var(--c-dark) 100%);
+      opacity: 0.92;
+      will-change: transform, opacity;
+    }
+
+    .tree-wrap.lit .placed-bulb {
+      animation: gentlePulse 3s ease-in-out infinite;
+      animation-delay: var(--d, 0s);
+    }
+
+    .placed-star {
+      width: 44px;
+      height: 44px;
+      fill: var(--gold);
+      filter: drop-shadow(0 0 8px rgba(245, 215, 150, 0.6));
+      will-change: transform, opacity;
+    }
+
+    .tree-wrap.lit .placed-star {
+      animation: starPulse 3.6s ease-in-out infinite;
+    }
+
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.16); opacity: 1; }
+    }
+
+    @keyframes starPulse {
+      0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.92; }
+      50% { transform: scale(1.1) rotate(3deg); opacity: 1; }
+    }
+
+    /* Tray */
+    .tray-wrap {
+      width: 100%;
+      max-width: 420px;
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(245, 215, 150, 0.22);
+      backdrop-filter: blur(8px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .tray-wrap.hidden {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+      pointer-events: none;
+    }
+
+    .tray {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 8px;
+      min-height: 48px;
+    }
+
+    .draggable {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .draggable:active {
+      cursor: grabbing;
+    }
+
+    .draggable.used {
+      opacity: 0.18;
+      pointer-events: none;
+      transform: scale(0.75);
+    }
+
+    .bulb-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #fff7e6 0%, var(--c) 58%, var(--c-dark) 100%);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .star-icon {
+      width: 36px;
+      height: 36px;
+      fill: var(--gold);
+      filter: drop-shadow(0 2px 6px rgba(245, 215, 150, 0.45));
+    }
+
+    .drag-ghost {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 40px;
+      height: 40px;
+      pointer-events: none;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+      transform: translate3d(-999px, -999px, 0);
+    }
+
+    .status {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: rgba(253, 246, 236, 0.72);
+    }
+
+    /* Polaroid Reveal Modal */
+    .reveal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(16, 6, 12, 0.62);
+      backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.8s ease;
+    }
+
+    .reveal-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .polaroid {
+      width: min(88vw, 330px);
+      background: #fdf6ec;
+      color: #2b121c;
+      border-radius: 14px;
+      padding: 14px 14px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      transform: translate3d(0, 22px, 0) scale(0.95);
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+      text-align: center;
+    }
+
+    .reveal-overlay.show .polaroid {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+
+    .photo-frame {
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #eaded0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .photo-fallback {
+      padding: 16px;
+      font-size: 0.85rem;
+      color: #6b4c57;
+      display: none;
+    }
+
+    .polaroid h2 {
+      margin: 14px 0 4px;
+      font-family: 'Great Vibes', cursive;
+      font-size: 2.05rem;
+      font-weight: 400;
+      color: #7c2339;
+      line-height: 1.1;
+    }
+
+    .polaroid p {
+      margin: 0 0 12px;
+      font-family: 'Playfair Display', serif;
+      font-style: italic;
+      font-size: 0.92rem;
+      color: #5c3a46;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid #d4a359;
+      background: #7c2339;
+      color: #fdf6ec;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .btn.secondary {
+      background: transparent;
+      color: #7c2339;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="ambient-canvas"></canvas>
+
+  <main class="app">
+    <header>
+      <h1>Our Christmas Tree</h1>
+      <p>Drag or tap each light &amp; the star onto the tree</p>
+    </header>
+
+    <section class="stage">
+      <div class="tree-wrap" id="treeWrap">
+        <div class="tree-glow"></div>
+
+        <!-- Cozy Minimalist Tree SVG -->
+        <svg class="tree-svg" viewBox="0 0 310 380" xmlns="http://www.w3.org/2000/svg" aria-label="Christmas Tree">
+          <!-- Trunk -->
+          <rect x="135" y="318" width="40" height="46" rx="6" fill="#4f3128" />
+          <!-- Shadow ellipse -->
+          <ellipse cx="155" cy="364" rx="74" ry="10" fill="rgba(0,0,0,0.32)" />
+          <!-- Tree Tiers -->
+          <polygon points="155,112 42,322 268,322" fill="#173a31" />
+          <polygon points="155,82 64,252 246,252" fill="#1f4c3f" />
+          <polygon points="155,52 92,178 218,178" fill="#285d4d" />
+          <!-- Soft Golden Garlands -->
+          <g class="garland" fill="none" stroke="#f5d796" stroke-width="2.2" stroke-linecap="round">
+            <path d="M114,138 Q155,158 196,138" />
+            <path d="M88,210 Q155,238 222,210" />
+            <path d="M62,284 Q155,318 248,284" />
+          </g>
+        </svg>
+
+        <!-- 6 Light Targets + 1 Star Target -->
+        <div class="target star-target" data-accept="star" style="left: 50%; top: 13%;"></div>
+        <div class="target" data-accept="bulb" style="left: 41%; top: 38%;"></div>
+        <div class="target" data-accept="bulb" style="left: 59%; top: 44%;"></div>
+        <div class="target" data-accept="bulb" style="left: 34%; top: 58%;"></div>
+        <div class="target" data-accept="bulb" style="left: 65%; top: 61%;"></div>
+        <div class="target" data-accept="bulb" style="left: 29%; top: 76%;"></div>
+        <div class="target" data-accept="bulb" style="left: 68%; top: 78%;"></div>
+      </div>
+    </section>
+
+    <section class="tray-wrap" id="trayWrap">
+      <div class="tray" id="tray">
+        <div class="draggable" data-type="bulb" data-color="#f5d796" data-dark="#b88435" aria-label="Champagne light">
+          <div class="bulb-icon" style="--c:#f5d796; --c-dark:#b88435;"></div>
+        </div>
+        <div class="draggable" data-type="bulb" data-color="#f2a6b3" data-dark="#b55267" aria-label="Rose gold light">
+          <div class="bulb-icon" style="--c:#f2a6b3; --c-dark:#b55267;"></div>
+        </div>
+        <div class="draggable" data-type="bulb" data-color="#ffd1a9" data-dark="#c47a42" aria-label="Warm amber light">
+          <div class="bulb-icon" style="--c:#ffd1a9; --c-dark:#c47a42;"></div>
+        </div>
+        <div class="draggable" data-type="bulb" data-color="#ffe8b6" data-dark="#bf9547" aria-label="Gold light">
+          <div class="bulb-icon" style="--c:#ffe8b6; --c-dark:#bf9547;"></div>
+        </div>
+        <div class="draggable" data-type="bulb" data-color="#f48fb1" data-dark="#ad4268" aria-label="Soft pink light">
+          <div class="bulb-icon" style="--c:#f48fb1; --c-dark:#ad4268;"></div>
+        </div>
+        <div class="draggable" data-type="bulb" data-color="#e6c387" data-dark="#9d7332" aria-label="Candlelight bulb">
+          <div class="bulb-icon" style="--c:#e6c387; --c-dark:#9d7332;"></div>
+        </div>
+        <div class="draggable" data-type="star" aria-label="Golden star">
+          <svg class="star-icon" viewBox="0 0 24 24">
+            <path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z"/>
+          </svg>
+        </div>
+      </div>
+      <div class="status" id="status">0 of 7 placed</div>
+    </section>
+  </main>
+
+  <!-- Romantic Finale Card -->
+  <div class="reveal-overlay" id="revealOverlay">
+    <div class="polaroid">
+      <div class="photo-frame">
+        <img id="couplePhoto" src="pretty.jpeg" alt="Us together" />
+        <div class="photo-fallback" id="photoFallback">
+          Place <strong>1000200920.jpg</strong> in the same folder or choose a photo below.
+        </div>
+      </div>
+      <h2>Merry Christmas, My Love</h2>
+      <p>Every light shines a little brighter with you.</p>
+      <div class="card-actions">
+        <button class="btn" id="replayBtn">Replay</button>
+        <button class="btn secondary" id="pickPhotoBtn">Change Photo</button>
+        <input type="file" id="photoInput" accept="image/*" hidden />
+      </div>
+    </div>
+  </div>
+
+  <div class="drag-ghost" id="dragGhost"></div>
+
+  <script>
+    /* --- Smooth Ambient Canvas (Snow, Bokeh, Sparkles & Hearts) --- */
+    const canvas = document.getElementById('ambient-canvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+    let celebrationMode = false;
+    const particles = [];
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = W * DPR;
+      canvas.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function seedParticles() {
+      particles.length = 0;
+      for (let i = 0; i < 42; i++) {
+        particles.push({
+          kind: i < 10 ? 'bokeh' : 'snow',
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: i < 10 ? 22 + Math.random() * 26 : 1.2 + Math.random() * 2.2,
+          vy: i < 10 ? -(0.12 + Math.random() * 0.16) : 0.35 + Math.random() * 0.65,
+          vx: (Math.random() - 0.5) * 0.25,
+          a: i < 10 ? 0.08 + Math.random() * 0.08 : 0.35 + Math.random() * 0.45,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+    seedParticles();
+
+    function spawnHeartBurst() {
+      for (let i = 0; i < 24; i++) {
+        particles.push({
+          kind: Math.random() < 0.55 ? 'heart' : 'spark',
+          x: W * (0.2 + Math.random() * 0.6),
+          y: H * (0.45 + Math.random() * 0.25),
+          r: 5 + Math.random() * 7,
+          vy: -(0.7 + Math.random() * 1.1),
+          vx: (Math.random() - 0.5) * 1.1,
+          a: 0.9,
+          life: 1,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    function drawHeart(x, y, size, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size / 14, size / 14);
+      ctx.fillStyle = `rgba(242, 166, 179, ${alpha})`;
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.bezierCurveTo(0, 0, -7, 0, -7, 4);
+      ctx.bezierCurveTo(-7, 8, 0, 12, 0, 15);
+      ctx.bezierCurveTo(0, 12, 7, 8, 7, 4);
+      ctx.bezierCurveTo(7, 0, 0, 0, 0, 4);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.phase += 0.015;
+        p.x += p.vx + Math.sin(p.phase) * 0.15;
+        p.y += p.vy;
+
+        if (p.kind === 'bokeh') {
+          if (p.y < -p.r) { p.y = H + p.r; p.x = Math.random() * W; }
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+          g.addColorStop(0, `rgba(245, 215, 150, ${p.a})`);
+          g.addColorStop(1, 'rgba(245, 215, 150, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'snow') {
+          if (p.y > H + 6) { p.y = -6; p.x = Math.random() * W; }
+          ctx.fillStyle = `rgba(253, 246, 236, ${p.a})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.kind === 'heart') {
+          p.life -= 0.005;
+          if (p.life <= 0) { particles.splice(i, 1); continue; }
+          drawHeart(p.x, p.y, p.r, p.life * 0.85);
+        } else if (p.kind === 'spark') {
+          p.life -= 0.007;
+          if (p.life <= 0) { particles.splice(i, 1); continue; }
+          ctx.fillStyle = `rgba(245, 215, 150, ${p.life})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      if (celebrationMode && Math.random() < 0.04) {
+        particles.push({
+          kind: Math.random() < 0.5 ? 'heart' : 'spark',
+          x: Math.random() * W,
+          y: H + 10,
+          r: 5 + Math.random() * 6,
+          vy: -(0.6 + Math.random() * 0.8),
+          vx: (Math.random() - 0.5) * 0.5,
+          life: 1,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      requestAnimationFrame(animate);
+    }
+    requestAnimationFrame(animate);
+
+    /* --- Soft Music Box Chime (Web Audio) --- */
+    function playChime(notes = [523.25, 659.25, 783.99, 1046.5]) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ac = new AudioCtx();
+        notes.forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const t = ac.currentTime + idx * 0.14;
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.exponentialRampToValueAtTime(0.08, t + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 1.15);
+        });
+      } catch (e) {}
+    }
+
+    /* --- Drag & Drop + Tap-to-Place --- */
+    const treeWrap = document.getElementById('treeWrap');
+    const trayWrap = document.getElementById('trayWrap');
+    const statusEl = document.getElementById('status');
+    const dragGhost = document.getElementById('dragGhost');
+    const revealOverlay = document.getElementById('revealOverlay');
+    const targets = Array.from(document.querySelectorAll('.target'));
+    const draggables = Array.from(document.querySelectorAll('.draggable'));
+
+    let placedCount = 0;
+    let activeItem = null;
+    let hoveredTarget = null;
+    let startX = 0, startY = 0, moved = false;
+
+    function getBestTarget(x, y, type) {
+      let best = null, minDist = 64;
+      for (const t of targets) {
+        if (t.classList.contains('filled') || t.dataset.accept !== type) continue;
+        const r = t.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < minDist) { minDist = d; best = t; }
+      }
+      return best;
+    }
+
+    function placeItem(item, target) {
+      if (!item || !target || target.classList.contains('filled')) return;
+      const type = item.dataset.type;
+      target.classList.add('filled');
+      item.classList.add('used');
+
+      if (type === 'star') {
+        target.innerHTML = `<svg class="placed-star" viewBox="0 0 24 24"><path d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22 12 18.56 5.82 22 7 14.14l-5-4.87 7.1-1.01L12 2z"/></svg>`;
+      } else {
+        const delay = (placedCount * 0.35).toFixed(2) + 's';
+        target.innerHTML = `<div class="placed-bulb" style="--c:${item.dataset.color}; --c-dark:${item.dataset.dark}; --d:${delay};"></div>`;
+      }
+
+      placedCount++;
+      statusEl.textContent = `${placedCount} of 7 placed`;
+      playChime([523.25 + placedCount * 40]);
+
+      if (placedCount === 7) {
+        setTimeout(() => {
+          treeWrap.classList.add('lit');
+          trayWrap.classList.add('hidden');
+          celebrationMode = true;
+          spawnHeartBurst();
+          playChime([523.25, 659.25, 783.99, 987.77, 1046.5]);
+          setTimeout(() => revealOverlay.classList.add('show'), 1400);
+        }, 300);
+      }
+    }
+
+    draggables.forEach(item => {
+      item.addEventListener('pointerdown', e => {
+        if (item.classList.contains('used')) return;
+        e.preventDefault();
+        activeItem = item;
+        startX = e.clientX;
+        startY = e.clientY;
+        moved = false;
+        dragGhost.innerHTML = item.innerHTML;
+        dragGhost.style.transform = `translate3d(${e.clientX - 20}px, ${e.clientY - 20}px, 0)`;
+        item.setPointerCapture(e.pointerId);
+      });
+
+      item.addEventListener('pointermove', e => {
+        if (activeItem !== item) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 6) moved = true;
+        dragGhost.style.transform = `translate3d(${e.clientX - 20}px, ${e.clientY - 20}px, 0)`;
+        const t = getBestTarget(e.clientX, e.clientY, item.dataset.type);
+        if (hoveredTarget && hoveredTarget !== t) hoveredTarget.classList.remove('hover');
+        if (t) t.classList.add('hover');
+        hoveredTarget = t;
+      });
+
+      item.addEventListener('pointerup', e => {
+        if (activeItem !== item) return;
+        dragGhost.style.transform = 'translate3d(-999px, -999px, 0)';
+        if (hoveredTarget) hoveredTarget.classList.remove('hover');
+
+        if (moved && hoveredTarget) {
+          placeItem(item, hoveredTarget);
+        } else if (!moved) {
+          // Tap-to-place convenience
+          const next = targets.find(t => !t.classList.contains('filled') && t.dataset.accept === item.dataset.type);
+          if (next) placeItem(item, next);
+        }
+        hoveredTarget = null;
+        activeItem = null;
+      });
+    });
+
+    /* --- Photo Fallback & Replay --- */
+    const couplePhoto = document.getElementById('couplePhoto');
+    const photoFallback = document.getElementById('photoFallback');
+    const pickPhotoBtn = document.getElementById('pickPhotoBtn');
+    const photoInput = document.getElementById('photoInput');
+    const replayBtn = document.getElementById('replayBtn');
+
+    couplePhoto.addEventListener('error', () => {
+      couplePhoto.style.display = 'none';
+      photoFallback.style.display = 'block';
+    });
+
+    pickPhotoBtn.addEventListener('click', () => photoInput.click());
+    photoInput.addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      couplePhoto.src = URL.createObjectURL(file);
+      couplePhoto.style.display = 'block';
+      photoFallback.style.display = 'none';
+    });
+
+    replayBtn.addEventListener('click', () => {
+      revealOverlay.classList.remove('show');
+      treeWrap.classList.remove('lit');
+      trayWrap.classList.remove('hidden');
+      celebrationMode = false;
+      placedCount = 0;
+      statusEl.textContent = '0 of 7 placed';
+      targets.forEach(t => { t.classList.remove('filled', 'hover'); t.innerHTML = ''; });
+      draggables.forEach(d => d.classList.remove('used'));
+    });
+  </script>
+</body>
+</html>
